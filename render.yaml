@@ -1,0 +1,19 @@
+# Tells Render (render.com) how to run the server.
+services:
+  - type: web
+    name: plaque-multiplayer
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL        # from Neon (neon.tech)
+        sync: false
+      - key: GOOGLE_CLIENT_ID    # from Google Cloud
+        sync: false
