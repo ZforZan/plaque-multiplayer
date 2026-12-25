@@ -20,7 +20,7 @@ Zandrew is 99 years old. At midnight he turns 100. Every match decides if he get
 | Name | Part of the work |
 | :- | :- |
 | **Zandrew I. Morano** | Game design, server, accounts and database |
-| **Hakim D. Guinal** | Helping with gameplay |
+| **Hakim D. Guinal** | Helping with gameplay, Tested the game by playing matches |
 | *Add each groupmate's full name here* | *Testing, gameplay video* |
 
 ## Contents
