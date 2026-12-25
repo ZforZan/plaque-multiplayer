@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plaque: Race to 100</title>
+  <meta name="description" content="A first-person multiplayer game inside a 99-year-old heart. Angel cells keep the artery open, Devil cells try to close it.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237a1518'/%3E%3Ccircle cx='36' cy='35' r='15' fill='%231a0306'/%3E%3Cpath d='M7 25C10 11 25 3 38 5 33 15 22 25 7 25z' fill='%23f0b429'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">{ "imports": { "three": "/lib/three.module.js", "socket.io-client": "/socket.io/socket.io.esm.min.js" } }</script>
+</head>
+<body>
+  <canvas id="view" tabindex="-1" aria-label="Game view"></canvas>
+  <div id="shade"></div>
+
+  <!-- ============ On-screen display while playing ============ -->
+  <div id="hud" hidden>
+    <section id="meter" aria-live="off">
+      <svg id="lumen" viewBox="0 0 100 100" role="img" aria-label="Cross-section of the artery">
+        <defs>
+          <clipPath id="inside"><circle cx="50" cy="50" r="43"/></clipPath>
+          <radialGradient id="clotFill"><stop offset="0" stop-color="#3a060a"/><stop offset=".7" stop-color="#7d1417"/><stop offset="1" stop-color="#a3231f"/></radialGradient>
+        </defs>
+        <circle cx="50" cy="50" r="46" fill="#150205" stroke="#a53a30" stroke-width="6"/>
+        <g id="lumenPhase1" clip-path="url(#inside)">
+          <circle cx="17" cy="21" r="35" fill="#e8a81c"/>
+          <circle cx="17" cy="21" r="28" fill="#c97f10"/>
+          <circle id="capLine" cx="17" cy="21" r="35" fill="none" stroke="#ffe9d2" stroke-width="5"/>
+        </g>
+        <g id="lumenPhase2" clip-path="url(#inside)">
+          <circle cx="50" cy="50" r="43" fill="url(#clotFill)"/>
+          <circle id="opening" cx="50" cy="50" r="30" fill="#150205" stroke="#ffd27a" stroke-width="2"/>
+          <circle id="loseLine" cx="50" cy="50" r="4.3" fill="none" stroke="#ff5a48" stroke-width="1.2" stroke-dasharray="2 1.6"/>
+        </g>
+      </svg>
+      <div>
+        <p id="meterName">Cap Strength</p>
+        <p id="meterValue"><span id="meterNumber">100</span>%</p>
+        <p id="meterNote">Keep the plaque closed</p>
+      </div>
+    </section>
+
+    <section id="clock">
+      <p id="clockTime">10:00 PM</p>
+      <p id="clockNote">99 years old</p>
+    </section>
+
+    <div id="cross" aria-hidden="true"><i></i><b></b></div>
+    <div id="arrows" aria-hidden="true"><svg id="plaqueArrow" viewBox="-20 -20 40 40"><path d="M0-15 11 5 0 0-11 5z"/></svg></div>
+    <div id="hurtRing" aria-hidden="true"></div>
+
+    <p id="pop"></p>
+    <div id="banner"><h2 id="bannerTitle"></h2><p id="bannerText"></p></div>
+    <p id="edgeNote"></p>
+
+    <section id="body">
+      <svg id="membrane" viewBox="0 0 100 100" role="img" aria-label="Your health">
+        <circle cx="50" cy="50" r="42" fill="#2a0d05" stroke="#5b2f12" stroke-width="7"/>
+        <circle id="healthArc" cx="50" cy="50" r="42" fill="none" stroke="#ffc65a" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 50 50)"/>
+        <text id="healthNumber" x="50" y="62" text-anchor="middle">100</text>
+      </svg>
+      <div>
+        <canvas id="ecg" width="400" height="92" aria-hidden="true"></canvas>
+        <p id="surgeNote">Dash on the surge to go farther</p>
+      </div>
+    </section>
+
+    <section id="skills" aria-label="Skills"></section>
+
+    <!-- Only in an online match -->
+    <div id="teams" hidden></div>
+    <div id="tags" aria-hidden="true"></div>
+    <div id="feed" aria-live="off"></div>
+    <p id="count" aria-hidden="true"></p>
+
+    <div id="hints" aria-hidden="true"></div>
+    <div id="knocked"><h2>Knocked out</h2><p>Back in <span id="knockedTime">5</span></p></div>
+  </div>
+
+  <p id="caption" aria-live="polite"><span id="captionWho"></span><span id="captionText"></span></p>
+  <p id="skip" hidden>Press Space to skip</p>
+  <p id="net" role="status" hidden></p>
+
+  <!-- ============ Screens ============ -->
+  <main id="screens">
+    <section class="screen" id="s-disclaimer">
+      <p class="long">Angel cells and Devil cells are not real, and some science was changed for fun. This game is not medical advice. If you or someone near you has chest pain, call your local emergency number right away.</p>
+      <button class="plain" data-go="load">Click or press any key to continue</button>
+    </section>
+
+    <section class="screen" id="s-loading" hidden>
+      <div id="tube"><i id="tubeFill"></i></div>
+      <p id="loadingText">Getting ready</p>
+    </section>
+
+    <section class="screen" id="s-menu" hidden>
+      <h1>Plaque <span>Race to 100</span></h1>
+      <nav>
+        <button data-go="play">Play alone</button>
+        <button data-go="online">Play online</button>
+        <button data-go="difficulty">Difficulty <small id="menuLevel"></small></button>
+        <button data-go="board">Leaderboard</button>
+        <button data-go="controls">Controls</button>
+      </nav>
+      <button id="who" class="plain" data-go="account"><span id="whoText">Sign in</span></button>
+      <p id="menuNote">Keep Zandrew alive until midnight. He turns 100 tomorrow.</p>
+    </section>
+
+    <section class="screen" id="s-difficulty" hidden>
+      <div class="column">
+        <h2>Difficulty</h2>
+        <p class="lead">Each level is named after a real heart condition. It is what the Devil cells are trying to cause.</p>
+        <div id="levels" role="radiogroup" aria-label="Difficulty"></div>
+        <button class="plain" data-go="menu">Back</button>
+      </div>
+      <figure>
+        <svg id="heartMap" viewBox="0 0 320 360" role="img" aria-label="Map of the heart arteries"></svg>
+        <figcaption><b id="levelName"></b><span id="levelFact"></span><span id="levelPlay"></span></figcaption>
+      </figure>
+    </section>
+
+    <section class="screen" id="s-controls" hidden>
+      <div class="column">
+        <h2>Controls</h2>
+        <dl id="keys">
+          <div><dt><kbd>Mouse</kbd></dt><dd>Steer. You swim where you look.</dd></div>
+          <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Swim. Let go to hover in place.</dd></div>
+          <div><dt><kbd>Shift</kbd> or <kbd>Space</kbd></dt><dd>Dash. It goes farther with the heartbeat surge.</dd></div>
+          <div><dt><kbd>Esc</kbd> or <kbd>P</kbd></dt><dd>Pause. An online match goes on.</dd></div>
+        </dl>
+        <table id="moves">
+          <tr><th></th><th>Angel cell</th><th>Devil cell, only online</th></tr>
+          <tr><th><kbd>Left click</kbd></th><td>Basic shot. Hold it to keep firing.</td><td>Bite an Angel or the plaque.</td></tr>
+          <tr><th><kbd>Right click</kbd></th><td>Close hit. It knocks cells away.</td><td>Spike. It slows an Angel down.</td></tr>
+          <tr><th><kbd>Q</kbd></th><td>Plasmin Slash. Cuts a whole line of cells and strands.</td><td>Drill into the plaque. Later, spin a strand at the clot.</td></tr>
+          <tr><th><kbd>E</kbd></th><td>Nitric Burst. Throws cells back and widens the artery.</td><td>Call more Devil cells.</td></tr>
+          <tr><th><kbd>R</kbd></th><td>Halo Guard. Protects the plaque, or stops the clot.</td><td>Dark Pulse. Hides the Angels' warning arrow.</td></tr>
+        </table>
+      </div>
+      <div class="column">
+        <h2>Settings</h2>
+        <div class="settings"></div>
+        <button class="plain" data-go="menu">Back</button>
+      </div>
+    </section>
+
+    <!-- ============ Playing online ============ -->
+    <section class="screen" id="s-online" hidden>
+      <div class="column">
+        <h2>Play online</h2>
+        <p class="lead">Up to three Angels against three Devils. A match has two rounds and takes about seven minutes. Everyone plays both sides.</p>
+        <label id="guestLine" class="field">Your name <input id="guestName" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="3 to 16 letters or numbers"></label>
+        <p id="nameLine" hidden></p>
+        <nav><button data-go="create">Create a room</button></nav>
+        <form id="joinForm"><label class="field">Room code <input id="roomCode" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD"></label><button class="plain">Join</button></form>
+        <p id="onlineSay" class="say" role="status"></p>
+        <button class="plain" data-go="menu">Back</button>
+      </div>
+      <div class="column">
+        <h3>How a match works</h3>
+        <ol class="steps">
+          <li>One player creates a room and sends the code or the link to the others.</li>
+          <li>Pick a team. Robots take every place that is still empty.</li>
+          <li>Team Gold plays the Angels first. In the second round the teams swap.</li>
+          <li>The team that keeps the artery more open as Angels wins the match.</li>
+        </ol>
+        <p>Guests can play too. Only players who sign in appear on the leaderboard.</p>
+        <button class="plain" id="onlineSign">Sign in</button>
+      </div>
+    </section>
+
+    <section class="screen" id="s-room" hidden>
+      <header>
+        <div><p>Room code</p><h2 id="roomName"></h2></div>
+        <button class="plain" id="copyLink">Copy the link</button>
+      </header>
+      <div id="teamBoxes"><section id="team-a" class="team gold"></section><section id="team-b" class="team violet"></section></div>
+      <div id="roomSetup">
+        <div>Players <div class="choice" id="roomSize"></div></div>
+        <div>Level <div class="choice" id="roomLevel"></div></div>
+      </div>
+      <nav>
+        <button id="roomStart" data-go="start">Start the match</button>
+        <button id="roomReady" data-go="ready">I am ready</button>
+        <button data-go="leaveRoom">Leave the room</button>
+      </nav>
+      <p id="roomNote"></p>
+      <p id="roomSay" class="say" role="status"></p>
+    </section>
+
+    <section class="screen" id="s-ready" hidden>
+      <p id="readyRound"></p>
+      <h2 id="readySide"></h2>
+      <p class="lead" id="readyGoal"></p>
+      <div id="readyKeys"></div>
+      <p id="readyTeams"></p>
+      <nav><button data-go="loaded" data-first>Click to start</button></nav>
+      <p><span class="waiting"></span> The round starts in <span class="left"></span> seconds at the latest.</p>
+    </section>
+
+    <section class="screen" id="s-away" hidden>
+      <div class="column">
+        <h2>The match goes on</h2>
+        <nav>
+          <button data-go="resume">Resume</button>
+          <button data-go="leaveMatch">Leave the match</button>
+        </nav>
+        <p class="lead">If you leave, a robot takes your place and the match does not count for anybody.</p>
+        <p id="awayNote" class="say" role="status"></p>
+      </div>
+      <div class="column"><div class="settings"></div></div>
+    </section>
+
+    <section class="screen" id="s-roundend" hidden>
+      <h2 id="roundTitle"></h2>
+      <p class="lead" id="roundText"></p>
+      <dl id="roundStats" class="stats"></dl>
+      <p>Round 2 starts in <span class="left"></span> seconds.</p>
+    </section>
+
+    <section class="screen" id="s-matchend" hidden>
+      <h2 id="matchTitle"></h2>
+      <p class="lead" id="matchText"></p>
+      <table id="matchTable" class="table"></table>
+      <h3>You in the last round</h3>
+      <dl id="matchStats" class="stats"></dl>
+      <nav>
+        <button data-go="toRoom">Back to the room</button>
+        <button data-go="board">Leaderboard</button>
+        <button data-go="menu">Main menu</button>
+      </nav>
+    </section>
+
+    <section class="screen" id="s-board" hidden>
+      <h2>Leaderboard</h2>
+      <div class="choice big" id="boardTabs"><button data-tab="online">Online</button><button data-tab="solo">Solo</button></div>
+      <div class="choice" id="boardLevels" hidden></div>
+      <p class="lead" id="boardLead"></p>
+      <table id="boardTable" class="table"></table>
+      <p id="boardNote"></p>
+      <button class="plain" data-go="back">Back</button>
+    </section>
+
+    <section class="screen" id="s-account" hidden>
+      <div id="signedOut" class="column">
+        <h2>Sign in</h2>
+        <p class="lead">An account keeps your results, your settings and your place on the leaderboard. You can always play without one.</p>
+        <div id="googleBox"><div id="googleButton"></div></div>
+        <div id="testBox"><form id="testForm"><label class="field">Test name <input id="testName" maxlength="16" autocomplete="off"></label><button class="plain">Sign in without Google</button></form></div>
+        <p id="noSign">Sign-in is not set up on this server yet.</p>
+        <p>The game stores a number for your account from Google and the nickname you choose. It never stores your real name, your email address or a password.</p>
+      </div>
+      <div id="signedIn" class="column">
+        <h2 id="accountTitle"></h2>
+        <form id="nickForm"><label class="field">Nickname <input id="nickname" maxlength="16" autocomplete="off" spellcheck="false" placeholder="3 to 16 letters or numbers"></label><button class="plain">Save</button></form>
+        <dl id="accountStats" class="stats"></dl>
+        <h3 id="accountLastTitle">Last matches</h3>
+        <ul id="accountLast"></ul>
+        <div class="row"><button class="plain" id="signOut">Sign out</button><button class="plain" id="deleteAccount">Delete my account</button></div>
+      </div>
+      <p id="accountSay" class="say" role="status"></p>
+      <button class="plain" data-go="back">Back</button>
+    </section>
+
+    <section class="screen" id="s-upgrade" hidden>
+      <h2>Choose one skill to improve</h2>
+      <p class="lead" id="upgradeLead"></p>
+      <div id="upgrades"></div>
+      <p id="upgradeWait" hidden><span class="waiting"></span> Phase 2 starts in <span class="left"></span> seconds.</p>
+    </section>
+
+    <section class="screen" id="s-pause" hidden>
+      <div class="column">
+        <h2>Paused</h2>
+        <nav>
+          <button data-go="resume">Resume</button>
+          <button data-go="restart">Start again</button>
+          <button data-go="quit">Main menu</button>
+        </nav>
+        <p id="pauseNote" role="status"></p>
+      </div>
+      <div class="column"><div class="settings"></div></div>
+    </section>
+
+    <section class="screen" id="s-results" hidden>
+      <h2 id="resultTitle"></h2>
+      <p class="lead" id="resultText"></p>
+      <dl id="stats" class="stats"></dl>
+      <p id="resultSaved" role="status"></p>
+      <nav>
+        <button data-go="again">Play again</button>
+        <button data-go="difficulty">Change difficulty</button>
+        <button data-go="menu">Main menu</button>
+      </nav>
+    </section>
+
+    <section class="screen" id="s-error" hidden>
+      <h2>This browser cannot run the game</h2>
+      <p class="lead" id="errorText">Plaque needs WebGL2. Please open it in a recent version of Chrome, Edge or Firefox on a computer, and check that hardware acceleration is turned on in the browser settings.</p>
+    </section>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
