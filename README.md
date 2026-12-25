@@ -315,3 +315,7 @@ Angel and Devil cells are not real, and some science was changed for fun. The pl
 The solo game began as [Plaque: Race to 100](https://github.com/ZforZan/plaque-race-to-100), an individual lab project.
 
 All people in the game are fictional.
+
+Members:
+
+Zandrew I. Morano
