@@ -318,4 +318,4 @@ All people in the game are fictional.
 
 Members:
 
-Zandrew I. Morano
+Zandrew I. Morano - Game Coneptualizer
