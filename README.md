@@ -23,7 +23,7 @@ Zandrew is 99 years old. At midnight he turns 100. Every match decides if he get
 | **Hakim D. Guinal** | Testing, Helping with gameplay, Tested the game by playing matches, Reported Bugs, Reported Connection Problems, Assisted in Live Game Demo |
 | ***Donie Erl M. Bado*** | *Testing, gameplay video* |
 | ***Jethro R. Hinayon*** | Testing, Tested lobby and match flow, Checked UI and HUD layout, Helped with sound and visual feedback, Documented setup and controls |
-| ***Aleck lubguban*** | *Testing, gameplay video* |
+| ***Aleck lubguban*** | *Alpha Tester, Adviced for more features such as visual and auditory assistance and further tested for memory issues* |
 
 ## Contents
 
